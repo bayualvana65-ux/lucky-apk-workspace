@@ -1364,3 +1364,15 @@ public class MainActivity extends Activity {
         }
     }
 }
+MediaPlayer suaraJalan =
+    MediaPlayer.create(this, R.raw.berjalan);
+
+MediaPlayer suaraPedang =
+    MediaPlayer.create(this, R.raw.tebasan_pedang);
+
+// Suara berjalan berulang
+suaraJalan.setLooping(true);
+suaraJalan.start();
+
+// Suara tebasan pedang
+suaraPedang.start();
