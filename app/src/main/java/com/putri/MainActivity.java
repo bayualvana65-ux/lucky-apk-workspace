@@ -1,741 +1,558 @@
 package com.putri;
 
-import android.app.Activity;
-import android.os.Bundle;
-import android.content.Context;
+import android.app.*;
+import android.os.*;
+import android.media.*;
+import android.view.*;
+import android.view.accessibility.*;
+import android.widget.*;
 import android.graphics.Typeface;
-import android.media.AudioAttributes;
-import android.media.SoundPool;
-import android.speech.tts.TextToSpeech;
-import android.view.KeyEvent;
-import android.view.View;
-import android.view.Gravity;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-
-import java.util.Locale;
-import java.util.Random;
+import android.graphics.Color;
+import java.util.*;
 
 public class MainActivity extends Activity {
 
-    private LinearLayout root;
-    private TextView title, status, story;
-    private TextToSpeech tts;
-    private SoundPool soundPool;
+    LinearLayout root;
+    TextView judul, cerita, status, petunjuk;
+    Button kiri, kanan, lurus, serang, obat, toko;
+    
+    int level = 1;
+    int darah = 100;
+    int maxDarah = 100;
+    int koin = 0;
+    int kekuatan = 20;
+    int obatJumlah = 2;
+    int langkah = 0;
+    int tahap = 0;
+    
+    boolean musuhAda = false;
+    boolean selesai = false;
+    
+    String namaMusuh = "";
+    int darahMusuh = 0;
+    int seranganMusuh = 0;
+    
+    Random random = new Random();
+    SoundPool soundPool;
+    int suaraJalan, suaraPedang;
+    Handler handler = new Handler();
 
-    private int walkSound, swordSound;
-
-    private int level = 1;
-    private int health = 100;
-    private int maxHealth = 100;
-    private int gold = 0;
-    private int weapon = 1;
-    private int potions = 2;
-
-    private int enemyHealth = 0;
-    private int enemyMaxHealth = 0;
-    private int enemyDamage = 0;
-
-    private int travelSteps = 0;
-    private int totalEnemies = 0;
-
-    private boolean fighting = false;
-    private boolean gameOver = false;
-    private boolean finished = false;
-
-    private String enemyName = "";
-
-    private final Random random = new Random();
-
-    private final String[] locations = {
-        "",
-        "Hutan Permulaan",
-        "Hutan Berkabut",
-        "Gua Kegelapan",
-        "Lembah Beracun",
-        "Jembatan Kematian",
-        "Hutan Terlarang",
-        "Benteng Kegelapan",
-        "Gua Api",
-        "Gerbang Kerajaan",
-        "Kastil Kegelapan"
-    };
-
-    private final String[] enemies = {
-        "",
-        "Serigala Buas",
+    String[] musuh = {
+        "Serigala Hutan",
+        "Harimau Buas",
         "Beruang Raksasa",
-        "Monster Batu",
-        "Ular Raksasa",
-        "Troll Penghancur",
-        "Manusia Serigala",
-        "Ksatria Hitam",
-        "Naga Api Kecil",
-        "Panglima Kegelapan",
-        "Raja Naga Kegelapan"
+        "Monster Gua",
+        "Ksatria Kegelapan",
+        "Raksasa Batu",
+        "Iblis Penjaga",
+        "Naga Kecil",
+        "Naga Api",
+        "Naga Raja Kegelapan"
     };
 
-    private final String[] directions = {
-        "kiri",
-        "kanan",
-        "lurus"
+    String[] tempat = {
+        "Hutan Terlarang",
+        "Lembah Berbahaya",
+        "Pegunungan Hitam",
+        "Gua Monster",
+        "Benteng Kegelapan",
+        "Hutan Kematian",
+        "Lembah Iblis",
+        "Gerbang Naga",
+        "Kastil Kegelapan",
+        "Istana Raja Kegelapan"
     };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public void onCreate(Bundle b) {
+        super.onCreate(b);
 
-        initializeAudio();
-        initializeSpeech();
-        createInterface();
-        updateScreen();
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
 
-        speak("Selamat datang di petualangan penyelamatan putri kerajaan. "
-            + "Misi dimulai dari Hutan Permulaan. "
-            + "Gunakan tombol kiri, kanan, atau lurus untuk berjalan.");
+        buatAudio();
+        buatTampilan();
+        mulaiPermainan();
     }
 
-    // AUDIO GAME
-
-    private void initializeAudio() {
-
-        AudioAttributes attributes = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build();
+    void buatAudio() {
+        AudioAttributes attributes =
+            new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
 
         soundPool = new SoundPool.Builder()
             .setMaxStreams(4)
             .setAudioAttributes(attributes)
             .build();
 
-        walkSound = soundPool.load(this, R.raw.berjalan, 1);
-        swordSound = soundPool.load(this, R.raw.ayunan_pedang1, 1);
+        int jalan = getResources().getIdentifier(
+            "langkah_kaki_di_tanah",
+            "raw", getPackageName());
+
+        int pedang = getResources().getIdentifier(
+            "ayunan_pedang1",
+            "raw", getPackageName());
+
+        if (jalan != 0)
+            suaraJalan = soundPool.load(this, jalan, 1);
+
+        if (pedang != 0)
+            suaraPedang = soundPool.load(this, pedang, 1);
     }
 
-    private void playWalk() {
-        if (soundPool != null) {
-            soundPool.play(walkSound, 1f, 1f, 1, 0, 1f);
-        }
+    TextView buatTeks(String isi, int ukuran) {
+        TextView t = new TextView(this);
+        t.setText(isi);
+        t.setTextSize(ukuran);
+        t.setTextColor(Color.WHITE);
+        t.setPadding(12, 12, 12, 12);
+        t.setGravity(Gravity.CENTER);
+        t.setFocusable(true);
+        return t;
     }
 
-    private void playSword() {
-        if (soundPool != null) {
-            soundPool.play(swordSound, 1f, 1f, 1, 0, 1f);
-        }
+    Button buatTombol(String teks, String deskripsi) {
+        Button b = new Button(this);
+        b.setText(teks);
+        b.setTextSize(16);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        b.setBackgroundTintList(
+            android.content.res.ColorStateList.valueOf(
+                Color.rgb(65, 45, 35)));
+
+        b.setContentDescription(deskripsi);
+        b.setFocusable(true);
+        b.setImportantForAccessibility(
+            View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+
+        return b;
     }
 
-    // SUARA PANDUAN DAN AKSESIBILITAS
-
-    private void initializeSpeech() {
-
-        tts = new TextToSpeech(this, result -> {
-            if (result == TextToSpeech.SUCCESS) {
-                tts.setLanguage(new Locale("id", "ID"));
-                tts.setSpeechRate(0.90f);
-            }
-        });
-    }
-
-    private void speak(String message) {
-
-        if (tts != null) {
-            tts.speak(
-                message,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "game_voice"
-            );
-        }
-    }
-
-    // MEMBUAT TAMPILAN TANPA XML
-
-    private void createInterface() {
-
+    void buatTampilan() {
         ScrollView scroll = new ScrollView(this);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(25, 25, 25, 30);
-        root.setBackgroundColor(0xFF151923);
+        root.setPadding(12, 12, 12, 20);
+        root.setBackgroundColor(Color.rgb(20, 20, 25));
 
         scroll.addView(root);
         setContentView(scroll);
 
-        title = new TextView(this);
-        title.setText("⚔ PENYELAMATAN PUTRI KERAJAAN ⚔");
-        title.setTextColor(0xFFFFD700);
-        title.setTextSize(23);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        root.addView(title);
+        judul = buatTeks(
+            "⚔️ PENYELAMAT PUTRI RAJA ⚔️", 23);
+        judul.setTypeface(null, Typeface.BOLD);
+        root.addView(judul);
 
-        status = new TextView(this);
-        status.setTextColor(0xFFFFFFFF);
-        status.setTextSize(17);
-        status.setPadding(10, 25, 10, 25);
+        cerita = buatTeks("", 18);
+        root.addView(cerita);
+
+        status = buatTeks("", 17);
         root.addView(status);
 
-        story = new TextView(this);
-        story.setTextColor(0xFFFFE4B5);
-        story.setTextSize(18);
-        story.setPadding(10, 20, 10, 20);
-        root.addView(story);
+        petunjuk = buatTeks(
+            "Pilih arah perjalananmu.", 17);
+        root.addView(petunjuk);
 
-        addButton("⬅ BERGERAK KE KIRI", this::moveLeft);
-        addButton("⬆ BERGERAK LURUS", this::moveStraight);
-        addButton("➡ BERGERAK KE KANAN", this::moveRight);
+        kiri = buatTombol(
+            "⬅ KIRI", "Pintasan kiri. Belok ke kiri.");
+        kanan = buatTombol(
+            "KANAN ➡", "Pintasan kanan. Belok ke kanan.");
+        lurus = buatTombol(
+            "⬆ LURUS", "Pintasan lurus. Terus berjalan.");
 
-        addButton("⚔ SERANG MUSUH", this::attack);
-        addButton("🧪 MINUM OBAT", this::heal);
-        addButton("💰 TOKO PERLENGKAPAN", this::openShop);
+        serang = buatTombol(
+            "⚔ SERANG", "Serang musuh menggunakan pedang.");
 
-        addButton("🔊 BACA INFORMASI", this::readInformation);
-        addButton("📖 PETUNJUK PERMAINAN", this::showInstructions);
-        addButton("🔄 MULAI ULANG", this::restartGame);
-    }
+        obat = buatTombol(
+            "💊 GUNAKAN OBAT",
+            "Gunakan obat untuk memulihkan darah.");
 
-    private void addButton(String text, Runnable action) {
+        toko = buatTombol(
+            "🏪 TOKO PERBEKALAN",
+            "Buka toko untuk membeli obat dan senjata.");
 
-        Button button = new Button(this);
-        button.setText(text);
-        button.setTextSize(16);
-        button.setAllCaps(false);
-        button.setPadding(10, 14, 10, 14);
+        root.addView(kiri);
+        root.addView(kanan);
+        root.addView(lurus);
+        root.addView(serang);
+        root.addView(obat);
+        root.addView(toko);
 
-        button.setContentDescription(text);
+        Button info = buatTombol(
+            "📖 PETUNJUK PERMAINAN",
+            "Dengarkan petunjuk permainan.");
 
-        LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+        root.addView(info);
+
+        kiri.setOnClickListener(v -> berjalan("kiri"));
+        kanan.setOnClickListener(v -> berjalan("kanan"));
+        lurus.setOnClickListener(v -> berjalan("lurus"));
+
+        serang.setOnClickListener(v -> serangMusuh());
+        obat.setOnClickListener(v -> gunakanObat());
+        toko.setOnClickListener(v -> bukaToko());
+
+        info.setOnClickListener(v -> {
+            umumkan(
+                "Petunjuk permainan. " +
+                "Gunakan tombol kiri, kanan, atau lurus " +
+                "untuk melakukan perjalanan. " +
+                "Jika bertemu musuh, tekan tombol serang. " +
+                "Gunakan obat untuk memulihkan darah. " +
+                "Kumpulkan emas untuk membeli perlengkapan."
             );
-
-        params.setMargins(0, 8, 0, 8);
-
-        root.addView(button, params);
-
-        button.setOnClickListener(v -> {
-            if (action != null) {
-                action.run();
-            }
-        });
-    }
-
-    // INFORMASI PERMAINAN
-
-    private void updateScreen() {
-
-        status.setText(
-            "LEVEL: " + level + " / 10\n\n" +
-            "LOKASI: " + locations[level] + "\n\n" +
-            "DARAH: " + health + " / " + maxHealth + "\n\n" +
-            "KOIN EMAS: " + gold + "\n\n" +
-            "PEDANG: LEVEL " + weapon + "\n\n" +
-            "OBAT: " + potions + "\n\n" +
-            "LANGKAH: " + travelSteps + " / 3\n\n" +
-            "MUSUH DIKALAHKAN: " + totalEnemies
-        );
-
-        status.setContentDescription(status.getText().toString());
-
-        if (fighting) {
-            story.setText(
-                "BAHAYA! Kamu sedang menghadapi " + enemyName +
-                "\nDarah musuh: " + enemyHealth +
-                " dari " + enemyMaxHealth +
-                "\nKerahkan kemampuan terbaikmu!"
-            );
-        }
-
-        story.setContentDescription(story.getText().toString());
-    }
-
-    // PERJALANAN
-
-    private void moveLeft() {
-        move("kiri");
-    }
-
-    private void moveRight() {
-        move("kanan");
-    }
-
-    private void moveStraight() {
-        move("lurus");
-    }
-
-    private void move(String direction) {
-
-        if (!canPlay()) return;
-
-        if (fighting) {
-            speak("Kamu sedang bertarung. Kalahkan musuh terlebih dahulu.");
-            return;
-        }
-
-        playWalk();
-
-        travelSteps++;
-
-        String[] obstacles = {
-            "akar pohon besar",
-            "batu tajam",
-            "lubang tersembunyi",
-            "ranting berduri",
-            "jembatan kayu rapuh",
-            "genangan lumpur"
-        };
-
-        String obstacle = obstacles[random.nextInt(obstacles.length)];
-
-        int reward = 10 + random.nextInt(21);
-        gold += reward;
-
-        String message =
-            "Kamu berjalan ke arah " + direction +
-            " melewati " + obstacle +
-            ". Kamu berhasil melewati rintangan dan memperoleh " +
-            reward + " koin emas.";
-
-        story.setText(message);
-        speak(message);
-
-        // SETIAP TIGA LANGKAH MUNCUL MUSUH
-
-        if (travelSteps >= 3) {
-            startBattle();
-        }
-
-        updateScreen();
-    }
-
-    // MEMUNCULKAN MUSUH
-
-    private void startBattle() {
-
-        fighting = true;
-
-        enemyName = enemies[level];
-
-        enemyMaxHealth = 45 + (level * 18);
-        enemyHealth = enemyMaxHealth;
-
-        enemyDamage = 5 + (level * 3);
-
-        if (level == 10) {
-            enemyMaxHealth = 300;
-            enemyHealth = 300;
-            enemyDamage = 25;
-        }
-
-        String message =
-            "Waspada! " + enemyName +
-            " menghadang perjalananmu. " +
-            "Siapkan pedang dan hadapi pertempuran!";
-
-        story.setText(message);
-        speak(message);
-    }
-
-    // PERTARUNGAN
-
-    private void attack() {
-
-        if (!canPlay()) return;
-
-        if (!fighting) {
-            speak("Tidak ada musuh di hadapanmu.");
-            return;
-        }
-
-        playSword();
-
-        int damage = 12 + (weapon * 9);
-
-        // KELEMAHAN MUSUH MEMUDAHKAN PERTARUNGAN
-
-        if (weapon >= 2 && level <= 3) {
-            damage += 12;
-        }
-
-        if (weapon >= 3 && level >= 4 && level <= 7) {
-            damage += 15;
-        }
-
-        if (weapon >= 4 && level >= 8) {
-            damage += 20;
-        }
-
-        // SERANGAN KRITIS
-
-        if (random.nextInt(100) < 25) {
-            damage *= 2;
-            speak("SERANGAN KRITIS! Serangan pedangmu sangat kuat!");
-        }
-
-        enemyHealth -= damage;
-
-        if (enemyHealth < 0) {
-            enemyHealth = 0;
-        }
-
-        String message =
-            "Kamu mengayunkan pedang dan memberikan " +
-            damage + " kerusakan kepada " + enemyName +
-            ". Sisa darah musuh " + enemyHealth + ".";
-
-        story.setText(message);
-        speak(message);
-
-        if (enemyHealth <= 0) {
-            defeatEnemy();
-        } else {
-            enemyAttack();
-        }
-
-        updateScreen();
-    }
-
-    // SERANGAN BALASAN MUSUH
-
-    private void enemyAttack() {
-
-        int damage = enemyDamage;
-
-        // PERTAHANAN OTOMATIS
-
-        if (weapon >= 3) {
-            damage -= 3;
-        }
-
-        damage = Math.max(1, damage);
-
-        health -= damage;
-
-        if (health < 0) health = 0;
-
-        String message =
-            enemyName + " menyerang balik! " +
-            "Kamu kehilangan " + damage + " darah.";
-
-        speak(message);
-
-        if (health <= 0) {
-            gameOver = true;
-            fighting = false;
-
-            story.setText(
-                "KAMU TELAH DIKALAHKAN!\n" +
-                "Perjalanan menyelamatkan putri terhenti."
-            );
-
-            speak("Kamu telah dikalahkan. Tekan mulai ulang untuk mencoba lagi.");
-        } else {
-            story.setText(
-                message +
-                "\nSisa darahmu: " + health
-            );
-        }
-    }
-
-    // HADIAH SETELAH MENGALAHKAN MUSUH
-
-    private void defeatEnemy() {
-
-        fighting = false;
-
-        int reward = 50 + (level * 20);
-
-        gold += reward;
-        totalEnemies++;
-
-        String message =
-            "HEBAT! Kamu berhasil mengalahkan " + enemyName +
-            ". Kamu mendapatkan " + reward + " koin emas.";
-
-        story.setText(message);
-        speak(message);
-
-        travelSteps = 0;
-
-        if (level == 10) {
-            finishGame();
-        } else {
-            level++;
-
-            String next =
-                "Selamat! Kamu berhasil menyelesaikan level " +
-                (level - 1) + ". Sekarang perjalanan berlanjut menuju " +
-                locations[level] + ".";
-
-            story.setText(next);
-            speak(next);
-        }
-
-        updateScreen();
-    }
-
-    // OBAT PEMULIH DARAH
-
-    private void heal() {
-
-        if (!canPlay()) return;
-
-        if (potions <= 0) {
-            speak("Obat habis. Silakan membeli obat di toko.");
-            return;
-        }
-
-        if (health >= maxHealth) {
-            speak("Darahmu masih penuh.");
-            return;
-        }
-
-        potions--;
-
-        health += 40;
-
-        if (health > maxHealth) {
-            health = maxHealth;
-        }
-
-        story.setText(
-            "Kamu meminum ramuan penyembuh. " +
-            "Darahmu sekarang " + health + "."
-        );
-
-        speak("Ramuan berhasil digunakan. Darahmu pulih.");
-
-        updateScreen();
-    }
-
-    // TOKO PERLENGKAPAN
-
-    private void openShop() {
-
-        if (!canPlay()) return;
-
-        speak(
-            "Selamat datang di toko perlengkapan. " +
-            "Kamu dapat membeli obat atau meningkatkan pedang."
-        );
-
-        Button medicine = new Button(this);
-        medicine.setText("BELI OBAT - 50 KOIN");
-        medicine.setContentDescription("Beli satu obat dengan harga 50 koin");
-        root.addView(medicine);
-
-        medicine.setOnClickListener(v -> {
-
-            if (gold >= 50) {
-                gold -= 50;
-                potions++;
-
-                speak("Pembelian berhasil. Kamu mendapatkan satu obat.");
-            } else {
-                speak("Koin emas tidak mencukupi.");
-            }
-
-            updateScreen();
         });
 
-        Button upgrade = new Button(this);
-        upgrade.setText("TINGKATKAN PEDANG - 100 KOIN");
-        upgrade.setContentDescription("Tingkatkan pedang dengan harga 100 koin");
-        root.addView(upgrade);
-
-        upgrade.setOnClickListener(v -> {
-
-            if (weapon >= 5) {
-                speak("Pedangmu sudah mencapai tingkat maksimal.");
-            } else if (gold >= 100) {
-                gold -= 100;
-                weapon++;
-
-                speak(
-                    "Pedang berhasil ditingkatkan menjadi level " +
-                    weapon + ". Seranganmu semakin kuat."
-                );
-            } else {
-                speak("Koin emas tidak mencukupi.");
-            }
-
-            updateScreen();
-        });
-
-        Button close = new Button(this);
-        close.setText("TUTUP TOKO");
-        root.addView(close);
-
-        close.setOnClickListener(v -> {
-            root.removeView(medicine);
-            root.removeView(upgrade);
-            root.removeView(close);
-            speak("Toko ditutup. Selamat melanjutkan petualangan.");
-        });
+        updateTampilan();
     }
 
-    // INFORMASI DAN PETUNJUK
-
-    private void readInformation() {
-
-        String information =
-            "Level " + level +
-            ". Lokasi " + locations[level] +
-            ". Darah " + health +
-            ". Koin emas " + gold +
-            ". Jumlah obat " + potions +
-            ". Tingkat pedang " + weapon +
-            (fighting
-                ? ". Musuh yang dihadapi " + enemyName +
-                  ". Darah musuh " + enemyHealth
-                : ". Tidak sedang bertarung.");
-
-        speak(information);
-    }
-
-    private void showInstructions() {
-
-        String instruction =
-            "Petunjuk permainan. " +
-            "Gunakan tombol kiri, kanan, dan lurus untuk berjalan. " +
-            "Setiap perjalanan memberikan koin emas. " +
-            "Setelah tiga langkah kamu akan menghadapi musuh. " +
-            "Tekan serang untuk mengayunkan pedang. " +
-            "Gunakan obat untuk memulihkan darah. " +
-            "Kunjungi toko untuk membeli obat dan meningkatkan senjata. " +
-            "Selesaikan sepuluh level untuk menyelamatkan putri kerajaan.";
-
-        speak(instruction);
-
-        story.setText(instruction);
-    }
-
-    // MENYELESAIKAN GAME
-
-    private void finishGame() {
-
-        finished = true;
-        fighting = false;
-
-        String message =
-            "SELAMAT! KAMU BERHASIL MENAKLUKKAN RAJA NAGA! " +
-            "Putri kerajaan berhasil diselamatkan. " +
-            "Kerajaan kegelapan telah dikalahkan. " +
-            "Kamu adalah pahlawan kerajaan!";
-
-        story.setText(message);
-        speak(message);
-    }
-
-    // CEK KONDISI PERMAINAN
-
-    private boolean canPlay() {
-
-        if (gameOver) {
-            speak("Permainan telah berakhir. Silakan mulai ulang.");
-            return false;
-        }
-
-        if (finished) {
-            speak("Kamu sudah berhasil menyelamatkan putri kerajaan.");
-            return false;
-        }
-
-        return true;
-    }
-
-    // MEMULAI ULANG
-
-    private void restartGame() {
-
+    void mulaiPermainan() {
         level = 1;
-        health = 100;
-        maxHealth = 100;
-        gold = 0;
-        weapon = 1;
-        potions = 2;
+        darah = 100;
+        maxDarah = 100;
+        koin = 0;
+        kekuatan = 20;
+        obatJumlah = 2;
+        langkah = 0;
+        tahap = 0;
+        musuhAda = false;
+        selesai = false;
 
-        enemyHealth = 0;
-        travelSteps = 0;
-        totalEnemies = 0;
-
-        fighting = false;
-        gameOver = false;
-        finished = false;
-
-        story.setText(
-            "Petualangan baru dimulai. " +
-            "Putri kerajaan harus segera diselamatkan!"
+        cerita.setText(
+            "Sebuah kerajaan yang damai telah diserang " +
+            "oleh Raja Kegelapan. Sang putri diculik " +
+            "dan dibawa ke istana yang sangat jauh.\n\n" +
+            "Kamulah seorang kesatria yang terpilih " +
+            "untuk menyelamatkan sang putri."
         );
 
-        updateScreen();
-        speak("Permainan dimulai kembali. Selamat berpetualang!");
+        umumkan("Petualangan dimulai. " +
+            "Misi penyelamatan putri raja dimulai dari level satu.");
+
+        updateTampilan();
     }
 
-    // PINTASAN KEYBOARD
+    void umumkan(String pesan) {
+        cerita.setText(pesan);
+        cerita.announceForAccessibility(pesan);
+    }
+
+    void updateTampilan() {
+        status.setText(
+            "LEVEL: " + level + " dari 10\n" +
+            "DARAH: " + darah + "/" + maxDarah +
+            "\nKOIN EMAS: " + koin +
+            "\nKEKUATAN PEDANG: " + kekuatan +
+            "\nOBAT: " + obatJumlah
+        );
+
+        if (selesai) {
+            petunjuk.setText("MISI BERHASIL!");
+        } else if (musuhAda) {
+            petunjuk.setText(
+                "MUSUH: " + namaMusuh +
+                "\nDARAH MUSUH: " + darahMusuh);
+        } else {
+            petunjuk.setText(
+                "Lokasi: " + tempat[level - 1] +
+                "\nPilih arah perjalanan.");
+        }
+
+        serang.setEnabled(musuhAda && !selesai);
+        kiri.setEnabled(!musuhAda && !selesai);
+        kanan.setEnabled(!musuhAda && !selesai);
+        lurus.setEnabled(!musuhAda && !selesai);
+    }
+
+    void berjalan(String arah) {
+        if (selesai || musuhAda) return;
+
+        langkah++;
+
+        if (suaraJalan != 0)
+            soundPool.play(suaraJalan, 1, 1, 1, 0, 1);
+
+        int hadiah = 5 + random.nextInt(16);
+        koin += hadiah;
+
+        String pesan =
+            "Kamu berjalan ke arah " + arah +
+            ". Suara langkah kaki terdengar di tanah. " +
+            "Kamu menemukan " + hadiah +
+            " koin emas.";
+
+        tahap++;
+
+        if (random.nextInt(100) < 35) {
+            int kerusakan = 5 + level * 2;
+            darah -= kerusakan;
+
+            pesan += " Awas! Kamu terkena rintangan. " +
+                "Darah berkurang " + kerusakan + ".";
+
+            if (darah <= 0) {
+                darah = 0;
+                kalah();
+                return;
+            }
+        }
+
+        if (tahap >= 3) {
+            mulaiPertarungan();
+            return;
+        }
+
+        umumkan(pesan);
+        updateTampilan();
+    }
+
+    void mulaiPertarungan() {
+        musuhAda = true;
+
+        namaMusuh = musuh[level - 1];
+
+        darahMusuh = 35 + (level * 15);
+        seranganMusuh = 5 + (level * 3);
+
+        umumkan(
+            "BAHAYA! " + namaMusuh +
+            " menghadang perjalananmu. " +
+            "Bersiaplah menghadapi pertarungan. " +
+            "Tekan tombol serang untuk menyerang."
+        );
+
+        updateTampilan();
+    }
+
+    void serangMusuh() {
+        if (!musuhAda || selesai) return;
+
+        if (suaraPedang != 0)
+            soundPool.play(suaraPedang, 1, 1, 1, 0, 1);
+
+        int serangan = kekuatan +
+            random.nextInt(11);
+
+        darahMusuh -= serangan;
+
+        String pesan = "Kamu mengayunkan pedang! " +
+            "Serangan menghasilkan " + serangan +
+            " kerusakan.";
+
+        if (darahMusuh <= 0) {
+            darahMusuh = 0;
+            musuhAda = false;
+
+            int hadiah = 50 + level * 20;
+            koin += hadiah;
+
+            pesan += " " + namaMusuh +
+                " berhasil dikalahkan! " +
+                "Kamu mendapatkan " + hadiah +
+                " koin emas.";
+
+            tahap = 0;
+
+            if (level == 10) {
+                menang();
+                return;
+            }
+
+            if (langkah >= 6) {
+                level++;
+                langkah = 0;
+
+                pesan += " Selamat! Kamu berhasil " +
+                    "menyelesaikan level. Sekarang memasuki " +
+                    "level " + level + ".";
+            }
+
+        } else {
+            int kerusakan = Math.max(
+                1, seranganMusuh - (level / 3));
+
+            darah -= kerusakan;
+
+            pesan += " Musuh membalas serangan. " +
+                "Darahmu berkurang " + kerusakan + ".";
+        }
+
+        if (darah <= 0) {
+            darah = 0;
+            kalah();
+            return;
+        }
+
+        umumkan(pesan);
+        updateTampilan();
+    }
+
+    void gunakanObat() {
+        if (selesai) return;
+
+        if (obatJumlah <= 0) {
+            umumkan(
+                "Obatmu habis. Kunjungi toko untuk membeli obat."
+            );
+            return;
+        }
+
+        if (darah >= maxDarah) {
+            umumkan("Darahmu masih penuh.");
+            return;
+        }
+
+        obatJumlah++;
+
+        obatJumlah -= 2;
+
+        darah += 45;
+
+        if (darah > maxDarah)
+            darah = maxDarah;
+
+        umumkan(
+            "Obat digunakan. Darahmu berhasil dipulihkan. " +
+            "Sisa obat " + obatJumlah + "."
+        );
+
+        updateTampilan();
+    }
+
+    void bukaToko() {
+        if (selesai) return;
+
+        new AlertDialog.Builder(this)
+            .setTitle("TOKO PERBEKALAN")
+            .setMessage(
+                "Koin emas kamu: " + koin +
+                "\n\n1. Obat pemulih darah - 30 emas" +
+                "\n2. Pedang baja - 100 emas" +
+                "\n3. Ramuan kesehatan maksimal - 60 emas"
+            )
+            .setPositiveButton("BELI OBAT", (d, w) -> {
+                if (koin >= 30) {
+                    koin -= 30;
+                    obatJumlah++;
+                    umumkan("Berhasil membeli satu obat.");
+                } else {
+                    umumkan("Koin emas tidak mencukupi.");
+                }
+                updateTampilan();
+            })
+            .setNeutralButton("BELI PEDANG", (d, w) -> {
+                if (koin >= 100) {
+                    koin -= 100;
+                    kekuatan += 15;
+                    umumkan(
+                        "Pedang berhasil ditingkatkan. " +
+                        "Kekuatan serangan bertambah."
+                    );
+                } else {
+                    umumkan("Koin emas tidak mencukupi.");
+                }
+                updateTampilan();
+            })
+            .setNegativeButton("TUTUP", null)
+            .show();
+    }
+
+    void menang() {
+        selesai = true;
+        musuhAda = false;
+
+        umumkan(
+            "SELAMAT! KAMU BERHASIL! " +
+            "Naga Raja Kegelapan telah dikalahkan. " +
+            "Gerbang istana terbuka. " +
+            "Sang putri berhasil diselamatkan. " +
+            "Seluruh kerajaan kembali damai. " +
+            "Kamu adalah pahlawan kerajaan!"
+        );
+
+        updateTampilan();
+
+        new AlertDialog.Builder(this)
+            .setTitle("MISI BERHASIL")
+            .setMessage(
+                "Kamu berhasil menyelesaikan 10 level " +
+                "dan menyelamatkan putri kerajaan!"
+            )
+            .setPositiveButton("MAIN LAGI", (d, w) -> {
+                mulaiPermainan();
+            })
+            .show();
+    }
+
+    void kalah() {
+        selesai = true;
+        musuhAda = false;
+
+        umumkan(
+            "Kamu kehabisan darah. " +
+            "Petualangan berakhir. " +
+            "Jangan menyerah, cobalah kembali."
+        );
+
+        updateTampilan();
+
+        new AlertDialog.Builder(this)
+            .setTitle("PETUALANGAN BERAKHIR")
+            .setMessage(
+                "Kamu dikalahkan oleh kekuatan kegelapan."
+            )
+            .setPositiveButton("ULANGI PERMAINAN",
+                (d, w) -> mulaiPermainan())
+            .show();
+    }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
 
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+        if (event.getRepeatCount() == 0) {
 
-            switch (event.getKeyCode()) {
+            switch (keyCode) {
 
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    moveLeft();
+                    if (!musuhAda && !selesai)
+                        berjalan("kiri");
                     return true;
 
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    moveRight();
+                    if (!musuhAda && !selesai)
+                        berjalan("kanan");
                     return true;
 
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    moveStraight();
-                    return true;
-
-                case KeyEvent.KEYCODE_SPACE:
-                    attack();
-                    return true;
-
-                case KeyEvent.KEYCODE_H:
-                    heal();
-                    return true;
-
-                case KeyEvent.KEYCODE_S:
-                    readInformation();
-                    return true;
-
-                case KeyEvent.KEYCODE_T:
-                    openShop();
-                    return true;
-
                 case KeyEvent.KEYCODE_ENTER:
-                    showInstructions();
+                    if (musuhAda)
+                        serangMusuh();
+                    else if (!selesai)
+                        berjalan("lurus");
+                    return true;
+
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    gunakanObat();
                     return true;
             }
         }
 
-        return super.dispatchKeyEvent(event);
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override
     protected void onDestroy() {
-
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-        }
+        super.onDestroy();
 
         if (soundPool != null) {
             soundPool.release();
+            soundPool = null;
         }
 
-        super.onDestroy();
+        handler.removeCallbacksAndMessages(null);
     }
 }
