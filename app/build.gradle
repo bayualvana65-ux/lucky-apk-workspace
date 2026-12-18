@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.serfis'
+    namespace 'com.motor'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.keren"
+        applicationId "com.motor1"
         minSdk 24
         targetSdk 34
         versionCode 1
