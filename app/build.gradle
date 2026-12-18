@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.motor'
+    namespace 'com.simulasi'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.motor1"
+        applicationId "com.simulasi1"
         minSdk 24
         targetSdk 34
         versionCode 1
