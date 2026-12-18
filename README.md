@@ -1,3 +1,3 @@
-# Simulasi penculikan by bayu alfana
+# Kuis maher zain
 
 Dibangun otomatis menggunakan Lucky APK Builder & GitHub Actions.

@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.simulasi'
+    namespace 'com.maher.zain'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.simulasi1"
+        applicationId "com.maher.zain1"
         minSdk 24
         targetSdk 34
         versionCode 1
