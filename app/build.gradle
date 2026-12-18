@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.belajar'
+    namespace 'com.motor.balap'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.belajar1"
+        applicationId "com.keren"
         minSdk 24
         targetSdk 34
         versionCode 1
