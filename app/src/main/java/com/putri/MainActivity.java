@@ -1,4 +1,4 @@
-package com.penculikan;
+package com.putri;
 
 import android.app.Activity;
 import android.os.Bundle;
