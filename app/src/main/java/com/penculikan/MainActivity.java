@@ -1,428 +1,367 @@
 package com.penculikan;
 
-import android.app.Activity;
-import android.os.Bundle;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.app.*;
+import android.os.*;
+import android.graphics.*;
+import android.view.*;
+import android.widget.*;
+import android.graphics.drawable.GradientDrawable;
+import java.util.Random;
 
 public class MainActivity extends Activity {
 
-    LinearLayout mainLayout;
-    TextView title, story, status;
-    int chapter = 0;
-    int progress = 0;
+    LinearLayout root;
+    TextView title, story, status, enemy, log, coins;
+    Button attack, defend, potion, next;
+    
+    int level = 1;
+    int playerHP = 100;
+    int enemyHP = 50;
+    int maxEnemyHP = 50;
+    int gold = 0;
+    int potions = 3;
+    int playerDamage = 20;
+    boolean defending = false;
+    boolean gameOver = false;
 
-    String[] chapters = {
-        "HARI PERTAMA",
-        "HARI KEDUA",
-        "HARI KETIGA",
-        "MINGGU PERTAMA",
-        "MINGGU KEDUA",
-        "MINGGU KETIGA",
-        "MINGGU KEEMPAT",
-        "PENYELAMATAN"
+    Random random = new Random();
+
+    String[] locations = {
+        "Hutan Terlarang",
+        "Jembatan Kegelapan",
+        "Desa yang Terbakar",
+        "Gua Tengkorak",
+        "Benteng Penjahat",
+        "Lembah Naga",
+        "Hutan Bayangan",
+        "Kastil Kegelapan",
+        "Menara Penyihir",
+        "Istana Raja Kegelapan"
+    };
+
+    String[] enemies = {
+        "Bandit Hutan",
+        "Prajurit Hitam",
+        "Perampok Desa",
+        "Penjaga Tengkorak",
+        "Kapten Penjahat",
+        "Naga Penjaga",
+        "Ksatria Bayangan",
+        "Panglima Kegelapan",
+        "Penyihir Jahat",
+        "Raja Kegelapan"
+    };
+
+    String[] stories = {
+        "Kamu memasuki hutan terlarang. Seorang bandit menghadang perjalananmu!",
+        "Jembatan dijaga prajurit hitam. Kalahkan mereka untuk melanjutkan perjalanan!",
+        "Desa terbakar akibat serangan penjahat. Temukan jalan menuju benteng!",
+        "Gua dipenuhi penjaga tengkorak. Hati-hati terhadap serangan mereka!",
+        "Kamu bertemu kapten penculik. Dia mengetahui lokasi sang putri!",
+        "Seekor naga menjaga lembah. Kamu harus mengalahkannya!",
+        "Pasukan bayangan menghadang jalan menuju istana!",
+        "Panglima kegelapan menantangmu dalam pertarungan sengit!",
+        "Penyihir jahat melindungi pintu menuju ruang kerajaan!",
+        "Inilah pertarungan terakhir! Kalahkan Raja Kegelapan dan selamatkan sang putri!"
     };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         showMenu();
     }
 
-    void setup(String heading) {
-
-        ScrollView scroll = new ScrollView(this);
-
-        mainLayout = new LinearLayout(this);
-        mainLayout.setOrientation(LinearLayout.VERTICAL);
-        mainLayout.setPadding(25, 25, 25, 25);
-        mainLayout.setBackgroundColor(Color.rgb(25, 25, 35));
-
-        title = new TextView(this);
-        title.setText(heading);
-        title.setTextSize(25);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setTextColor(Color.WHITE);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(5, 20, 5, 25);
-
-        story = new TextView(this);
-        story.setTextSize(17);
-        story.setTextColor(Color.WHITE);
-        story.setPadding(10, 20, 10, 25);
-        story.setLineSpacing(8, 1);
-
-        status = new TextView(this);
-        status.setTextColor(Color.YELLOW);
-        status.setTextSize(14);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(5, 15, 5, 15);
-
-        mainLayout.addView(title);
-        mainLayout.addView(status);
-        mainLayout.addView(story);
-
-        scroll.addView(mainLayout);
-        setContentView(scroll);
+    GradientDrawable bg(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(22);
+        return d;
     }
 
-    void addButton(String text, Runnable action) {
+    TextView text(String value, int size) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(size);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(12, 12, 12, 12);
+        return t;
+    }
 
-        Button button = new Button(this);
-        button.setText(text);
-        button.setTextSize(15);
-        button.setAllCaps(false);
+    Button button(String value) {
+        Button b = new Button(this);
+        b.setText(value);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(15);
+        b.setBackground(bg(Color.rgb(120, 65, 25)));
+        return b;
+    }
 
-        LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(
-                -1, -2
-            );
+    void base(String heading) {
+        ScrollView scroll = new ScrollView(this);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(18, 20, 18, 20);
+        root.setBackgroundColor(Color.rgb(25, 25, 42));
 
-        params.setMargins(5, 10, 5, 10);
+        scroll.addView(root);
+        setContentView(scroll);
 
-        mainLayout.addView(button, params);
-
-        button.setOnClickListener(v -> action.run());
+        title = text(heading, 26);
+        title.setTextColor(Color.rgb(255, 210, 90));
+        root.addView(title);
     }
 
     void showMenu() {
+        base("⚔ KERAJAAN LEGENDARIS ⚔");
 
-        setup("MISTERI ANAK YANG HILANG");
+        root.addView(text("PETUALANGAN PENYELAMATAN PUTRI", 18));
 
-        status.setText("GAME PETUALANGAN • MISTERI • DRAMA");
+        root.addView(text(
+            "Kerajaan diserang oleh Raja Kegelapan. " +
+            "Putri kerajaan telah diculik dan dibawa ke istana musuh.\n\n" +
+            "Kamu adalah seorang kesatria pemberani. " +
+            "Jelajahi 10 wilayah, kalahkan para penjaga, " +
+            "dan selamatkan sang putri!",
+            17
+        ));
 
-        story.setText(
-            "Sebuah kisah fiksi tentang seorang anak kecil " +
-            "yang tiba-tiba menghilang dari lingkungan tempat tinggalnya.\n\n" +
-            "Seorang perempuan bernama Ratna mengalami gangguan " +
-            "kejiwaan dan memiliki keyakinan keliru bahwa anak " +
-            "yang ditemuinya adalah anak kandungnya.\n\n" +
-            "Tanpa sepengetahuan keluarga, anak tersebut dibawa " +
-            "ke rumahnya. Hari demi hari berlalu. Keluarga anak " +
-            "mulai melakukan pencarian.\n\n" +
-            "Mampukah kamu menemukan anak tersebut dan membawanya " +
-            "kembali kepada keluarganya?"
-        );
+        Button start = button("MULAI PETUALANGAN");
+        root.addView(start);
 
-        addButton("MULAI PERMAINAN", () -> {
-            chapter = 0;
-            progress = 0;
-            nextChapter();
+        start.setOnClickListener(v -> {
+            level = 1;
+            playerHP = 100;
+            gold = 0;
+            potions = 3;
+            playerDamage = 20;
+            gameOver = false;
+            startLevel();
         });
-
-        addButton("KELUAR", () -> finish());
     }
 
-    void nextChapter() {
+    void startLevel() {
+        if (level > 10) {
+            victory();
+            return;
+        }
 
-        switch (chapter) {
-            case 0:
-                dayOne();
-                break;
+        gameOver = false;
+        defending = false;
 
-            case 1:
-                dayTwo();
-                break;
+        maxEnemyHP = 40 + (level * 22);
+        enemyHP = maxEnemyHP;
 
-            case 2:
-                dayThree();
-                break;
+        base("⚔ LEVEL " + level + " / 10");
 
-            case 3:
-                weekOne();
-                break;
+        root.addView(text("📍 " + locations[level - 1], 21));
 
-            case 4:
-                weekTwo();
-                break;
+        story = text(stories[level - 1], 16);
+        story.setBackground(bg(Color.rgb(48, 48, 68)));
+        root.addView(story);
 
-            case 5:
-                weekThree();
-                break;
+        enemy = text(
+            "👹 " + enemies[level - 1] +
+            "\nHP MUSUH: " + enemyHP + "/" + maxEnemyHP,
+            20
+        );
+        enemy.setBackground(bg(Color.rgb(110, 35, 35)));
+        root.addView(enemy);
 
-            case 6:
-                weekFour();
-                break;
+        status = text("", 17);
+        root.addView(status);
 
-            case 7:
-                rescue();
-                break;
+        coins = text("💰 Koin: " + gold +
+            " | 🧪 Ramuan: " + potions, 16);
+        root.addView(coins);
 
-            default:
-                ending();
-                break;
+        log = text("Musuh menghadang perjalananmu!", 16);
+        root.addView(log);
+
+        attack = button("⚔ SERANG");
+        defend = button("🛡 BERTAHAN");
+        potion = button("🧪 GUNAKAN RAMUAN");
+
+        root.addView(attack);
+        root.addView(defend);
+        root.addView(potion);
+
+        next = button("LANJUTKAN PETUALANGAN");
+        root.addView(next);
+        next.setVisibility(View.GONE);
+
+        attack.setOnClickListener(v -> attackEnemy());
+        defend.setOnClickListener(v -> defendEnemy());
+        potion.setOnClickListener(v -> usePotion());
+
+        next.setOnClickListener(v -> {
+            level++;
+            startLevel();
+        });
+
+        updateStatus();
+    }
+
+    void updateStatus() {
+        status.setText(
+            "❤️ HP Kesatria: " + playerHP + "/100\n" +
+            "⚔ Kekuatan Serangan: " + playerDamage
+        );
+
+        enemy.setText(
+            "👹 " + enemies[level - 1] +
+            "\nHP MUSUH: " + Math.max(0, enemyHP) +
+            "/" + maxEnemyHP
+        );
+
+        coins.setText(
+            "💰 Koin: " + gold +
+            " | 🧪 Ramuan: " + potions
+        );
+    }
+
+    void attackEnemy() {
+        if (gameOver) return;
+
+        int damage = playerDamage + random.nextInt(11);
+
+        enemyHP -= damage;
+
+        log.setText("⚔ Kamu menyerang " +
+            enemies[level - 1] +
+            " dan memberikan " + damage + " kerusakan!");
+
+        if (enemyHP <= 0) {
+            winBattle();
+            return;
+        }
+
+        enemyTurn();
+    }
+
+    void defendEnemy() {
+        if (gameOver) return;
+
+        defending = true;
+        log.setText("🛡 Kamu bersiap melindungi diri!");
+
+        enemyTurn();
+    }
+
+    void enemyTurn() {
+        int damage = 10 + level * 3 + random.nextInt(8);
+
+        if (defending) {
+            damage /= 2;
+            defending = false;
+        }
+
+        playerHP -= damage;
+
+        if (playerHP < 0) playerHP = 0;
+
+        log.append("\n👹 Musuh menyerang dan memberikan " +
+            damage + " kerusakan!");
+
+        updateStatus();
+
+        if (playerHP <= 0) {
+            defeat();
         }
     }
 
-    void dayOne() {
+    void usePotion() {
+        if (gameOver) return;
 
-        setup("HARI PERTAMA");
+        if (potions <= 0) {
+            log.setText("Ramuanmu sudah habis!");
+            return;
+        }
 
-        status.setText("BAB 1 • AWAL MULA");
+        if (playerHP >= 100) {
+            log.setText("HP kamu masih penuh!");
+            return;
+        }
 
-        story.setText(
-            "Pagi itu, seorang anak bernama Dimas sedang " +
-            "bermain di halaman rumah.\n\n" +
-            "Seorang perempuan bernama Ratna melihat Dimas " +
-            "dari kejauhan.\n\n" +
-            "RATNA: \"Nak... sini sebentar. Kamu anak Ibu, kan?\"\n\n" +
-            "DIMAS: \"Bukan, Bu. Aku mau pulang.\"\n\n" +
-            "Ratna mengalami delusi dan mengira Dimas adalah " +
-            "anaknya yang telah lama hilang.\n\n" +
-            "Ketika Dimas tidak berada dalam pengawasan, " +
-            "Ratna membawanya ke rumahnya.\n\n" +
-            "Keluarga Dimas mulai menyadari bahwa anak mereka hilang."
+        potions--;
+        playerHP += 40;
+
+        if (playerHP > 100) playerHP = 100;
+
+        log.setText("🧪 Kamu menggunakan ramuan dan memulihkan HP!");
+
+        enemyTurn();
+        updateStatus();
+    }
+
+    void winBattle() {
+        gameOver = true;
+
+        int reward = 50 + level * 25;
+        gold += reward;
+
+        attack.setVisibility(View.GONE);
+        defend.setVisibility(View.GONE);
+        potion.setVisibility(View.GONE);
+
+        log.setText(
+            "🏆 KEMENANGAN!\n\n" +
+            "Kamu berhasil mengalahkan " +
+            enemies[level - 1] +
+            "!\n\nHadiah: " + reward + " koin."
         );
 
-        addButton("Cari tahu siapa Ratna", () -> {
-            progress += 1;
-            chapter++;
-            nextChapter();
-        });
+        next.setVisibility(View.VISIBLE);
 
-        addButton("Hubungi keluarga Dimas", () -> {
-            progress += 2;
-            chapter++;
-            nextChapter();
+        if (level == 10) {
+            next.setText("SELAMATKAN SANG PUTRI!");
+        } else {
+            next.setText("LANJUT KE LEVEL " + (level + 1));
+        }
+
+        updateStatus();
+    }
+
+    void defeat() {
+        gameOver = true;
+
+        attack.setVisibility(View.GONE);
+        defend.setVisibility(View.GONE);
+        potion.setVisibility(View.GONE);
+        next.setVisibility(View.VISIBLE);
+
+        next.setText("ULANGI LEVEL");
+
+        log.setText(
+            "💀 KAMU KALAH!\n\n" +
+            "Kesatria tumbang dalam pertarungan.\n" +
+            "Jangan menyerah! Coba lagi."
+        );
+
+        next.setOnClickListener(v -> {
+            playerHP = 100;
+            startLevel();
         });
     }
 
-    void dayTwo() {
+    void victory() {
+        base("👑 KERAJAAN DISELAMATKAN!");
 
-        setup("HARI KEDUA");
+        root.addView(text(
+            "🏰 RAJA KEGELAPAN TELAH DIKALAHKAN!\n\n" +
+            "Sang putri akhirnya berhasil diselamatkan.\n\n" +
+            "\"Terima kasih, Kesatria. Kamu telah " +
+            "menyelamatkan kerajaan dan seluruh rakyatku.\"\n\n" +
+            "Raja memberikan penghargaan kepadamu.\n\n" +
+            "🏆 PETUALANGAN SELESAI!\n" +
+            "💰 Total koin: " + gold,
+            20
+        ));
 
-        status.setText("BAB 2 • RUMAH MISTERIUS");
+        Button restart = button("MAIN LAGI");
+        root.addView(restart);
 
-        story.setText(
-            "Dimas berada di rumah Ratna.\n\n" +
-            "Ratna menyediakan makanan, pakaian, dan tempat tidur.\n\n" +
-            "RATNA: \"Anakku sayang, sekarang kamu tinggal bersama Ibu.\"\n\n" +
-            "DIMAS: \"Aku mau Mama... Aku mau pulang.\"\n\n" +
-            "Ratna tetap percaya bahwa Dimas adalah anak kandungnya.\n\n" +
-            "Ia bahkan berusaha menyusui Dimas karena mengira " +
-            "dirinya adalah ibu kandung anak tersebut. " +
-            "Dimas merasa bingung dan ketakutan.\n\n" +
-            "Di sisi lain, keluarga Dimas mulai melaporkan " +
-            "kehilangan anak kepada pihak berwenang."
-        );
-
-        addButton("Cari bantuan pihak berwenang", () -> {
-            progress += 2;
-            chapter++;
-            nextChapter();
-        });
-
-        addButton("Menunggu informasi warga", () -> {
-            progress += 1;
-            chapter++;
-            nextChapter();
-        });
-    }
-
-    void dayThree() {
-
-        setup("HARI KETIGA");
-
-        status.setText("BAB 3 • TANGISAN DI MALAM HARI");
-
-        story.setText(
-            "Malam mulai tiba.\n\n" +
-            "Dimas duduk di sudut kamar sambil memeluk bonekanya.\n\n" +
-            "DIMAS: \"Ibu... aku ingin bertemu Mama asliku.\"\n\n" +
-            "RATNA: \"Jangan menangis, Nak. Ibu di sini.\"\n\n" +
-            "DIMAS: \"Namaku Dimas, bukan anak Ibu.\"\n\n" +
-            "Ratna terdiam. Ia terlihat kebingungan.\n\n" +
-            "Sementara itu, seorang tetangga melihat sesuatu " +
-            "yang mencurigakan di sekitar rumah Ratna."
-        );
-
-        addButton("Temui tetangga", () -> {
-            progress += 2;
-            chapter++;
-            nextChapter();
-        });
-
-        addButton("Selidiki informasi kehilangan", () -> {
-            progress += 1;
-            chapter++;
-            nextChapter();
-        });
-    }
-
-    void weekOne() {
-
-        setup("MINGGU PERTAMA");
-
-        status.setText("BAB 4 • TUJUH HARI BERLALU");
-
-        story.setText(
-            "Sudah tujuh hari Dimas tidak pulang.\n\n" +
-            "Ratna semakin yakin bahwa Dimas adalah anaknya.\n\n" +
-            "Setiap pagi ia menyiapkan sarapan dan pakaian untuk Dimas.\n\n" +
-            "RATNA: \"Hari ini kita bermain bersama, ya, Nak.\"\n\n" +
-            "DIMAS: \"Aku mau pulang. Mama pasti mencariku.\"\n\n" +
-            "Di rumah, ibu Dimas menangis setiap malam.\n\n" +
-            "IBU DIMAS: \"Nak, kamu di mana? Mama merindukanmu.\"\n\n" +
-            "Pencarian semakin diperluas."
-        );
-
-        addButton("Periksa laporan warga", () -> {
-            progress += 2;
-            chapter++;
-            nextChapter();
-        });
-
-        addButton("Cari petunjuk lainnya", () -> {
-            progress += 1;
-            chapter++;
-            nextChapter();
-        });
-    }
-
-    void weekTwo() {
-
-        setup("MINGGU KEDUA");
-
-        status.setText("BAB 5 • DUA MINGGU KEMUDIAN");
-
-        story.setText(
-            "Dua minggu telah berlalu.\n\n" +
-            "Ratna masih menganggap Dimas sebagai anaknya.\n\n" +
-            "Ia memperlakukan Dimas seperti seorang ibu " +
-            "yang sedang merawat anak kecil.\n\n" +
-            "Namun Dimas semakin sering meminta pulang.\n\n" +
-            "DIMAS: \"Tolong, Bu. Aku ingin bertemu Mama.\"\n\n" +
-            "RATNA: \"Kenapa kamu selalu mengatakan itu? Ibu ini ibumu.\"\n\n" +
-            "Seorang warga akhirnya mengenali Dimas dari " +
-            "foto anak hilang yang beredar."
-        );
-
-        addButton("Laporkan petunjuk kepada polisi", () -> {
-            progress += 3;
-            chapter++;
-            nextChapter();
-        });
-
-        addButton("Mencari saksi tambahan", () -> {
-            progress += 1;
-            chapter++;
-            nextChapter();
-        });
-    }
-
-    void weekThree() {
-
-        setup("MINGGU KETIGA");
-
-        status.setText("BAB 6 • PETUNJUK TERUNGKAP");
-
-        story.setText(
-            "Tiga minggu telah berlalu.\n\n" +
-            "Polisi mendapatkan informasi mengenai keberadaan " +
-            "seorang anak di rumah Ratna.\n\n" +
-            "PETUGAS: \"Apakah benar ada seorang anak kecil " +
-            "yang tinggal di rumah ini?\"\n\n" +
-            "TETANGGA: \"Iya, Pak. Saya beberapa kali melihatnya.\"\n\n" +
-            "Petugas mulai mengumpulkan informasi untuk " +
-            "memastikan keselamatan anak tersebut.\n\n" +
-            "Nama Dimas akhirnya muncul dalam penyelidikan."
-        );
-
-        addButton("Dampingi petugas melakukan pemeriksaan", () -> {
-            progress += 3;
-            chapter++;
-            nextChapter();
-        });
-
-        addButton("Cari informasi dari keluarga", () -> {
-            progress += 1;
-            chapter++;
-            nextChapter();
-        });
-    }
-
-    void weekFour() {
-
-        setup("MINGGU KEEMPAT");
-
-        status.setText("BAB 7 • MENDEKATI AKHIR");
-
-        story.setText(
-            "Empat minggu telah berlalu sejak Dimas menghilang.\n\n" +
-            "Ratna sedang duduk bersama Dimas di ruang keluarga.\n\n" +
-            "RATNA: \"Ibu tidak ingin kehilangan kamu lagi.\"\n\n" +
-            "DIMAS: \"Tolong, aku ingin bertemu Mama.\"\n\n" +
-            "Tiba-tiba terdengar suara ketukan pintu.\n\n" +
-            "TOK! TOK! TOK!\n\n" +
-            "POLISI: \"Selamat siang. Kami ingin memastikan " +
-            "keadaan anak yang berada di dalam rumah.\"\n\n" +
-            "Ratna terlihat terkejut."
-        );
-
-        addButton("Lanjutkan proses penyelamatan", () -> {
-            progress += 3;
-            chapter++;
-            nextChapter();
-        });
-    }
-
-    void rescue() {
-
-        setup("MISI PENYELAMATAN");
-
-        status.setText("BAB 8 • DIMAS HARUS PULANG");
-
-        story.setText(
-            "Petugas masuk dengan pendekatan yang tenang.\n\n" +
-            "POLISI: \"Bu Ratna, kami ingin berbicara baik-baik.\"\n\n" +
-            "RATNA: \"Jangan ambil anak saya! Dia anak saya!\"\n\n" +
-            "POLISI: \"Kami memahami Ibu merasa sangat dekat " +
-            "dengan anak ini. Namun, kami harus memastikan " +
-            "identitas dan keselamatannya.\"\n\n" +
-            "Petugas memberikan perlindungan kepada Dimas " +
-            "dan menghubungi keluarganya.\n\n" +
-            "Dimas akhirnya bertemu kembali dengan ibunya.\n\n" +
-            "IBU DIMAS: \"Dimas! Sayang! Akhirnya kamu pulang!\"\n\n" +
-            "DIMAS: \"Mama! Aku kangen Mama!\"\n\n" +
-            "Ratna kemudian mendapatkan pendampingan " +
-            "dan pemeriksaan dari tenaga kesehatan jiwa."
-        );
-
-        addButton("Selesaikan cerita", () -> {
-            ending();
-        });
-    }
-
-    void ending() {
-
-        setup("AKHIR CERITA");
-
-        status.setText("MISI SELESAI");
-
-        story.setText(
-            "ALHAMDULILLAH!\n\n" +
-            "Dimas berhasil ditemukan dan kembali ke pelukan " +
-            "keluarganya.\n\n" +
-            "Sudah berminggu-minggu keluarga menantikan " +
-            "kepulangannya.\n\n" +
-            "Sementara itu, Ratna mendapatkan penanganan " +
-            "yang sesuai dari tenaga profesional.\n\n" +
-            "Kisah ini mengingatkan kita bahwa keselamatan " +
-            "anak harus selalu menjadi prioritas. Orang dengan " +
-            "gangguan kesehatan jiwa juga membutuhkan " +
-            "pertolongan, bukan penghinaan atau kekerasan.\n\n" +
-            "TERIMA KASIH TELAH BERMAIN!\n\n" +
-            "Petunjuk yang berhasil dikumpulkan: " + progress
-        );
-
-        addButton("MAIN LAGI", () -> showMenu());
-
-        addButton("KELUAR GAME", () -> finish());
+        restart.setOnClickListener(v -> showMenu());
     }
 }
