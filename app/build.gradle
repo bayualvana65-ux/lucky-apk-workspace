@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'com.motor.balap'
+    namespace 'com.serfis.sukses'
     compileSdk 34
 
     defaultConfig {
