@@ -2,366 +2,670 @@ package com.penculikan;
 
 import android.app.*;
 import android.os.*;
-import android.graphics.*;
 import android.view.*;
-import android.widget.*;
-import android.graphics.drawable.GradientDrawable;
-import java.util.Random;
+import android.graphics.*;
+import android.media.*;
+import android.content.*;
+import java.util.*;
 
 public class MainActivity extends Activity {
 
-    LinearLayout root;
-    TextView title, story, status, enemy, log, coins;
-    Button attack, defend, potion, next;
-    
-    int level = 1;
-    int playerHP = 100;
-    int enemyHP = 50;
-    int maxEnemyHP = 50;
-    int gold = 0;
-    int potions = 3;
-    int playerDamage = 20;
-    boolean defending = false;
-    boolean gameOver = false;
-
-    Random random = new Random();
-
-    String[] locations = {
-        "Hutan Terlarang",
-        "Jembatan Kegelapan",
-        "Desa yang Terbakar",
-        "Gua Tengkorak",
-        "Benteng Penjahat",
-        "Lembah Naga",
-        "Hutan Bayangan",
-        "Kastil Kegelapan",
-        "Menara Penyihir",
-        "Istana Raja Kegelapan"
-    };
-
-    String[] enemies = {
-        "Bandit Hutan",
-        "Prajurit Hitam",
-        "Perampok Desa",
-        "Penjaga Tengkorak",
-        "Kapten Penjahat",
-        "Naga Penjaga",
-        "Ksatria Bayangan",
-        "Panglima Kegelapan",
-        "Penyihir Jahat",
-        "Raja Kegelapan"
-    };
-
-    String[] stories = {
-        "Kamu memasuki hutan terlarang. Seorang bandit menghadang perjalananmu!",
-        "Jembatan dijaga prajurit hitam. Kalahkan mereka untuk melanjutkan perjalanan!",
-        "Desa terbakar akibat serangan penjahat. Temukan jalan menuju benteng!",
-        "Gua dipenuhi penjaga tengkorak. Hati-hati terhadap serangan mereka!",
-        "Kamu bertemu kapten penculik. Dia mengetahui lokasi sang putri!",
-        "Seekor naga menjaga lembah. Kamu harus mengalahkannya!",
-        "Pasukan bayangan menghadang jalan menuju istana!",
-        "Panglima kegelapan menantangmu dalam pertarungan sengit!",
-        "Penyihir jahat melindungi pintu menuju ruang kerajaan!",
-        "Inilah pertarungan terakhir! Kalahkan Raja Kegelapan dan selamatkan sang putri!"
-    };
+    GameView game;
 
     @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        showMenu();
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().getDecorView().setSystemUiVisibility(
+            5894 | 1024 | 512
+        );
+        game = new GameView(this);
+        setContentView(game);
     }
 
-    GradientDrawable bg(int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(22);
-        return d;
+    @Override
+    protected void onPause() {
+        super.onPause();
+        game.pauseGame();
     }
 
-    TextView text(String value, int size) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(size);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(12, 12, 12, 12);
-        return t;
+    @Override
+    protected void onResume() {
+        super.onResume();
+        game.resumeGame();
     }
 
-    Button button(String value) {
-        Button b = new Button(this);
-        b.setText(value);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(15);
-        b.setBackground(bg(Color.rgb(120, 65, 25)));
-        return b;
-    }
+    class GameView extends SurfaceView
+            implements Runnable {
 
-    void base(String heading) {
-        ScrollView scroll = new ScrollView(this);
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setPadding(18, 20, 18, 20);
-        root.setBackgroundColor(Color.rgb(25, 25, 42));
+        Canvas canvas;
+        Paint p = new Paint(3);
+        SurfaceHolder holder;
+        Thread thread;
 
-        scroll.addView(root);
-        setContentView(scroll);
+        boolean running = true;
+        boolean paused = false;
+        boolean started = false;
+        boolean victory = false;
+        boolean gameOver = false;
 
-        title = text(heading, 26);
-        title.setTextColor(Color.rgb(255, 210, 90));
-        root.addView(title);
-    }
+        int level = 1;
+        int playerHP = 100;
+        int enemyHP = 50;
+        int score = 0;
 
-    void showMenu() {
-        base("⚔ KERAJAAN LEGENDARIS ⚔");
+        float playerX = 180;
+        float playerY = 0;
+        float enemyX = 750;
 
-        root.addView(text("PETUALANGAN PENYELAMATAN PUTRI", 18));
+        float velocity = 0;
+        float gravity = 0.8f;
 
-        root.addView(text(
-            "Kerajaan diserang oleh Raja Kegelapan. " +
-            "Putri kerajaan telah diculik dan dibawa ke istana musuh.\n\n" +
-            "Kamu adalah seorang kesatria pemberani. " +
-            "Jelajahi 10 wilayah, kalahkan para penjaga, " +
-            "dan selamatkan sang putri!",
-            17
-        ));
+        boolean jumping = false;
+        boolean attacking = false;
+        boolean moving = false;
 
-        Button start = button("MULAI PETUALANGAN");
-        root.addView(start);
+        int world = 0;
+        int frame = 0;
+        int attackTime = 0;
+        int enemyCooldown = 0;
+        int footTimer = 0;
 
-        start.setOnClickListener(v -> {
-            level = 1;
-            playerHP = 100;
-            gold = 0;
-            potions = 3;
-            playerDamage = 20;
-            gameOver = false;
-            startLevel();
-        });
-    }
+        long lastTime = 0;
 
-    void startLevel() {
-        if (level > 10) {
-            victory();
-            return;
+        Random random = new Random();
+        SoundPool sounds;
+        int swordSound, footSound, hitSound;
+        int jumpSound, roarSound, victorySound;
+
+        String[] locations = {
+            "Hutan Terlarang",
+            "Lembah Beruang",
+            "Desa Terbengkalai",
+            "Gua Kegelapan",
+            "Jembatan Tengkorak",
+            "Rawa Beracun",
+            "Pegunungan Es",
+            "Lembah Naga",
+            "Benteng Kegelapan",
+            "Kastil Raja Kegelapan"
+        };
+
+        String[] enemies = {
+            "Serigala",
+            "Beruang Buas",
+            "Goblin",
+            "Monster Gua",
+            "Prajurit Tengkorak",
+            "Monster Rawa",
+            "Serigala Es",
+            "Naga Kecil",
+            "Panglima Monster",
+            "Naga Raja Kegelapan"
+        };
+
+        float[] obstacles = {
+            500, 1000, 1450, 1950, 2500
+        };
+
+        float worldX = 0;
+
+        GameView(Context c) {
+            super(c);
+            holder = getHolder();
+
+            setFocusable(true);
+
+            AudioAttributes attr =
+                new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(
+                    AudioAttributes.CONTENT_TYPE_SONIFICATION
+                ).build();
+
+            sounds = new SoundPool.Builder()
+                .setMaxStreams(8)
+                .setAudioAttributes(attr)
+                .build();
+
+            swordSound = tone(880, 100);
+            footSound = tone(120, 65);
+            hitSound = tone(180, 160);
+            jumpSound = tone(520, 120);
+            roarSound = tone(75, 400);
+            victorySound = tone(1000, 500);
         }
 
-        gameOver = false;
-        defending = false;
+        int tone(int frequency, int duration) {
+            int rate = 22050;
+            short[] data =
+                new short[rate * duration / 1000];
 
-        maxEnemyHP = 40 + (level * 22);
-        enemyHP = maxEnemyHP;
+            for (int i = 0; i < data.length; i++) {
+                double fade = 1.0 -
+                    (double)i / data.length;
+                data[i] = (short)(
+                    Math.sin(2 * Math.PI *
+                    frequency * i / rate) *
+                    fade * 10000
+                );
+            }
 
-        base("⚔ LEVEL " + level + " / 10");
+            byte[] bytes = new byte[data.length * 2];
 
-        root.addView(text("📍 " + locations[level - 1], 21));
+            for (int i = 0; i < data.length; i++) {
+                bytes[i*2] = (byte)data[i];
+                bytes[i*2+1] = (byte)(data[i] >> 8);
+            }
 
-        story = text(stories[level - 1], 16);
-        story.setBackground(bg(Color.rgb(48, 48, 68)));
-        root.addView(story);
+            AudioTrack track = new AudioTrack(
+                AudioManager.STREAM_MUSIC,
+                rate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bytes.length,
+                AudioTrack.MODE_STATIC
+            );
 
-        enemy = text(
-            "👹 " + enemies[level - 1] +
-            "\nHP MUSUH: " + enemyHP + "/" + maxEnemyHP,
-            20
-        );
-        enemy.setBackground(bg(Color.rgb(110, 35, 35)));
-        root.addView(enemy);
+            track.write(bytes, 0, bytes.length);
 
-        status = text("", 17);
-        root.addView(status);
+            // Generated audio is played through a separate
+            // short-lived track when requested.
+            track.release();
 
-        coins = text("💰 Koin: " + gold +
-            " | 🧪 Ramuan: " + potions, 16);
-        root.addView(coins);
+            return 0;
+        }
 
-        log = text("Musuh menghadang perjalananmu!", 16);
-        root.addView(log);
+        void play(int id) {
+            if (id == swordSound)
+                sound(880, 100);
+            else if (id == footSound)
+                sound(120, 65);
+            else if (id == hitSound)
+                sound(180, 160);
+            else if (id == jumpSound)
+                sound(520, 120);
+            else if (id == roarSound)
+                sound(75, 400);
+            else
+                sound(1000, 250);
+        }
 
-        attack = button("⚔ SERANG");
-        defend = button("🛡 BERTAHAN");
-        potion = button("🧪 GUNAKAN RAMUAN");
+        void sound(int frequency, int duration) {
+            new Thread(() -> {
+                int rate = 22050;
+                int count = rate * duration / 1000;
+                short[] samples = new short[count];
 
-        root.addView(attack);
-        root.addView(defend);
-        root.addView(potion);
+                for (int i=0; i<count; i++) {
+                    double fade = 1.0 - (double)i/count;
+                    samples[i] = (short)(
+                        Math.sin(2*Math.PI*frequency*i/rate)
+                        * fade * 8000
+                    );
+                }
 
-        next = button("LANJUTKAN PETUALANGAN");
-        root.addView(next);
-        next.setVisibility(View.GONE);
+                AudioTrack t = new AudioTrack(
+                    AudioManager.STREAM_MUSIC,
+                    rate,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    count*2,
+                    AudioTrack.MODE_STATIC
+                );
 
-        attack.setOnClickListener(v -> attackEnemy());
-        defend.setOnClickListener(v -> defendEnemy());
-        potion.setOnClickListener(v -> usePotion());
+                t.write(samples, 0, count);
+                t.play();
 
-        next.setOnClickListener(v -> {
+                try {
+                    Thread.sleep(duration + 50);
+                } catch(Exception e) {}
+
+                t.release();
+            }).start();
+        }
+
+        void pauseGame() {
+            paused = true;
+        }
+
+        void resumeGame() {
+            paused = false;
+            if (thread == null || !thread.isAlive()) {
+                running = true;
+                thread = new Thread(this);
+                thread.start();
+            }
+        }
+
+        @Override
+        public void run() {
+            while (running) {
+                if (!paused) {
+                    update();
+                    drawGame();
+                }
+
+                try {
+                    Thread.sleep(16);
+                } catch(Exception e) {}
+            }
+        }
+
+        void update() {
+            frame++;
+
+            if (!started || victory || gameOver)
+                return;
+
+            // Gravity and jumping.
+            if (jumping) {
+                playerY += velocity;
+                velocity += gravity;
+
+                if (playerY >= 0) {
+                    playerY = 0;
+                    velocity = 0;
+                    jumping = false;
+                }
+            }
+
+            // Walking animation and footstep audio.
+            if (moving) {
+                worldX += 3.5f;
+                footTimer++;
+
+                if (footTimer > 22) {
+                    play(footSound);
+                    footTimer = 0;
+                }
+            }
+
+            // Camera follows player.
+            playerX = 180;
+
+            if (attacking) {
+                attackTime++;
+
+                if (attackTime == 5) {
+                    play(swordSound);
+
+                    if (Math.abs(enemyX - playerX) < 230) {
+                        enemyHP -= 25;
+                        play(hitSound);
+                    }
+                }
+
+                if (attackTime > 14) {
+                    attacking = false;
+                    attackTime = 0;
+                }
+            }
+
+            enemyX = 750 - worldX % 350;
+
+            if (enemyHP <= 0) {
+                score += 100;
+                nextLevel();
+            }
+
+            if (enemyCooldown > 0)
+                enemyCooldown--;
+
+            if (enemyCooldown == 0 &&
+                Math.abs(enemyX - playerX) < 85 &&
+                !attacking) {
+
+                playerHP -= level >= 8 ? 8 : 5;
+                enemyCooldown = 65;
+                play(hitSound);
+            }
+
+            if (playerHP <= 0)
+                gameOver = true;
+        }
+
+        void nextLevel() {
+            if (level >= 10) {
+                victory = true;
+                play(victorySound);
+                return;
+            }
+
             level++;
-            startLevel();
-        });
-
-        updateStatus();
-    }
-
-    void updateStatus() {
-        status.setText(
-            "❤️ HP Kesatria: " + playerHP + "/100\n" +
-            "⚔ Kekuatan Serangan: " + playerDamage
-        );
-
-        enemy.setText(
-            "👹 " + enemies[level - 1] +
-            "\nHP MUSUH: " + Math.max(0, enemyHP) +
-            "/" + maxEnemyHP
-        );
-
-        coins.setText(
-            "💰 Koin: " + gold +
-            " | 🧪 Ramuan: " + potions
-        );
-    }
-
-    void attackEnemy() {
-        if (gameOver) return;
-
-        int damage = playerDamage + random.nextInt(11);
-
-        enemyHP -= damage;
-
-        log.setText("⚔ Kamu menyerang " +
-            enemies[level - 1] +
-            " dan memberikan " + damage + " kerusakan!");
-
-        if (enemyHP <= 0) {
-            winBattle();
-            return;
+            enemyHP = 50 + level * 15;
+            playerHP = Math.min(100, playerHP + 25);
+            worldX = 0;
+            enemyX = 750;
+            play(roarSound);
         }
 
-        enemyTurn();
-    }
+        void drawGame() {
+            if (!holder.getSurface().isValid())
+                return;
 
-    void defendEnemy() {
-        if (gameOver) return;
+            canvas = holder.lockCanvas();
 
-        defending = true;
-        log.setText("🛡 Kamu bersiap melindungi diri!");
+            if (canvas == null)
+                return;
 
-        enemyTurn();
-    }
+            int w = canvas.getWidth();
+            int h = canvas.getHeight();
 
-    void enemyTurn() {
-        int damage = 10 + level * 3 + random.nextInt(8);
+            drawBackground(w,h);
 
-        if (defending) {
-            damage /= 2;
-            defending = false;
+            if (!started) {
+                drawStart(w,h);
+            } else if (victory) {
+                drawVictory(w,h);
+            } else if (gameOver) {
+                drawGameOver(w,h);
+            } else {
+                drawWorld(w,h);
+                drawPlayer(w,h);
+                drawEnemy(w,h);
+                drawHUD(w,h);
+                drawControls(w,h);
+            }
+
+            holder.unlockCanvasAndPost(canvas);
         }
 
-        playerHP -= damage;
-
-        if (playerHP < 0) playerHP = 0;
-
-        log.append("\n👹 Musuh menyerang dan memberikan " +
-            damage + " kerusakan!");
-
-        updateStatus();
-
-        if (playerHP <= 0) {
-            defeat();
-        }
-    }
-
-    void usePotion() {
-        if (gameOver) return;
-
-        if (potions <= 0) {
-            log.setText("Ramuanmu sudah habis!");
-            return;
+        void color(int c) {
+            p.setColor(c);
+            p.setStyle(Paint.Style.FILL);
         }
 
-        if (playerHP >= 100) {
-            log.setText("HP kamu masih penuh!");
-            return;
+        void text(String s,float x,float y,
+                  int size,int c) {
+            p.setTextSize(size);
+            p.setTypeface(Typeface.DEFAULT_BOLD);
+            p.setColor(c);
+            canvas.drawText(s,x,y,p);
         }
 
-        potions--;
-        playerHP += 40;
+        void drawBackground(int w,int h) {
+            p.setShader(new LinearGradient(
+                0,0,0,h,
+                Color.rgb(20,35,65),
+                Color.rgb(5,12,20),
+                Shader.TileMode.CLAMP
+            ));
 
-        if (playerHP > 100) playerHP = 100;
+            canvas.drawRect(0,0,w,h,p);
+            p.setShader(null);
 
-        log.setText("🧪 Kamu menggunakan ramuan dan memulihkan HP!");
-
-        enemyTurn();
-        updateStatus();
-    }
-
-    void winBattle() {
-        gameOver = true;
-
-        int reward = 50 + level * 25;
-        gold += reward;
-
-        attack.setVisibility(View.GONE);
-        defend.setVisibility(View.GONE);
-        potion.setVisibility(View.GONE);
-
-        log.setText(
-            "🏆 KEMENANGAN!\n\n" +
-            "Kamu berhasil mengalahkan " +
-            enemies[level - 1] +
-            "!\n\nHadiah: " + reward + " koin."
-        );
-
-        next.setVisibility(View.VISIBLE);
-
-        if (level == 10) {
-            next.setText("SELAMATKAN SANG PUTRI!");
-        } else {
-            next.setText("LANJUT KE LEVEL " + (level + 1));
+            color(Color.rgb(65,90,50));
+            canvas.drawRect(0,h*0.72f,w,h,p);
         }
 
-        updateStatus();
-    }
+        void drawStart(int w,int h) {
+            text("KINGDOM RESCUE",
+                w/2-190,h/3,45,Color.WHITE);
 
-    void defeat() {
-        gameOver = true;
+            text("Petualangan Menyelamatkan Putri",
+                w/2-210,h/3+60,22,Color.YELLOW);
 
-        attack.setVisibility(View.GONE);
-        defend.setVisibility(View.GONE);
-        potion.setVisibility(View.GONE);
-        next.setVisibility(View.VISIBLE);
+            button(w/2-110,h/2,220,65,
+                "MULAI PETUALANGAN");
 
-        next.setText("ULANGI LEVEL");
+            text("10 LEVEL • SWORD • DRAGON",
+                w/2-175,h/2+110,18,Color.WHITE);
+        }
 
-        log.setText(
-            "💀 KAMU KALAH!\n\n" +
-            "Kesatria tumbang dalam pertarungan.\n" +
-            "Jangan menyerah! Coba lagi."
-        );
+        void drawWorld(int w,int h) {
+            float ground = h*0.72f;
 
-        next.setOnClickListener(v -> {
-            playerHP = 100;
-            startLevel();
-        });
-    }
+            // Distant mountains.
+            color(Color.rgb(55,65,80));
 
-    void victory() {
-        base("👑 KERAJAAN DISELAMATKAN!");
+            Path mountain = new Path();
+            mountain.moveTo(0,ground);
+            mountain.lineTo(w*0.25f,ground-160);
+            mountain.lineTo(w*0.48f,ground);
+            mountain.lineTo(w*0.7f,ground-190);
+            mountain.lineTo(w,ground);
+            mountain.close();
+            canvas.drawPath(mountain,p);
 
-        root.addView(text(
-            "🏰 RAJA KEGELAPAN TELAH DIKALAHKAN!\n\n" +
-            "Sang putri akhirnya berhasil diselamatkan.\n\n" +
-            "\"Terima kasih, Kesatria. Kamu telah " +
-            "menyelamatkan kerajaan dan seluruh rakyatku.\"\n\n" +
-            "Raja memberikan penghargaan kepadamu.\n\n" +
-            "🏆 PETUALANGAN SELESAI!\n" +
-            "💰 Total koin: " + gold,
-            20
-        ));
+            // Trees.
+            for (int i=0;i<9;i++) {
+                float x = (i*180-worldX%1800+w)%w;
+                color(Color.rgb(75,45,25));
+                canvas.drawRect(x,ground-100,
+                    x+16,ground,p);
 
-        Button restart = button("MAIN LAGI");
-        root.addView(restart);
+                color(Color.rgb(20,100,40));
+                canvas.drawCircle(x+8,ground-115,
+                    48,p);
+            }
 
-        restart.setOnClickListener(v -> showMenu());
+            // Ground texture.
+            color(Color.rgb(75,90,45));
+            canvas.drawRect(0,ground,w,h,p);
+
+            // Obstacles.
+            for (int i=0;i<obstacles.length;i++) {
+                float x = obstacles[i]-worldX%2800;
+                if (x > -60 && x < w+60) {
+                    color(Color.DKGRAY);
+                    canvas.drawRoundRect(
+                        x,ground-35,x+60,ground,
+                        10,10,p
+                    );
+                }
+            }
+
+            text(locations[level-1],
+                25,55,24,Color.WHITE);
+        }
+
+        void drawPlayer(int w,int h) {
+            float x=playerX;
+            float y=h*0.72f+playerY;
+
+            int step = moving ?
+                (int)(Math.sin(frame*0.25)*10) : 0;
+
+            // Legs.
+            color(Color.rgb(35,40,60));
+            canvas.drawRect(x-15,y-65,
+                x-5,y+step,p);
+            canvas.drawRect(x+5,y-65,
+                x+15,y-step,p);
+
+            // Body.
+            color(Color.rgb(35,80,160));
+            canvas.drawRoundRect(
+                x-23,y-115,x+23,y-58,
+                8,8,p
+            );
+
+            // Head.
+            color(Color.rgb(220,170,120));
+            canvas.drawCircle(x,y-135,18,p);
+
+            // Helmet.
+            color(Color.LTGRAY);
+            canvas.drawArc(
+                x-19,y-153,x+19,y-120,
+                180,180,true,p
+            );
+
+            // Sword.
+            p.setStrokeWidth(6);
+            p.setColor(Color.LTGRAY);
+
+            float swordX = attacking ? x+90 : x+40;
+            canvas.drawLine(x+15,y-95,
+                swordX,y-140,p);
+
+            p.setStrokeWidth(2);
+
+            color(Color.YELLOW);
+            canvas.drawCircle(x+15,y-95,5,p);
+        }
+
+        void drawEnemy(int w,int h) {
+            float x=enemyX;
+            float y=h*0.72f;
+
+            int c = level == 10 ?
+                Color.rgb(170,25,20) :
+                Color.rgb(100,40,40);
+
+            color(c);
+
+            float size = level == 10 ? 75 : 38;
+
+            canvas.drawOval(
+                x-size/2,y-size*1.5f,
+                x+size/2,y-size/2,p
+            );
+
+            color(Color.RED);
+            canvas.drawCircle(x-12,y-size*1.2f,
+                5,p);
+            canvas.drawCircle(x+12,y-size*1.2f,
+                5,p);
+
+            if (level >= 8) {
+                color(Color.rgb(120,30,20));
+                canvas.drawOval(
+                    x-100,y-size,
+                    x-25,y-size-55,p
+                );
+            }
+
+            text(enemies[level-1],
+                x-70,y-size*1.7f,16,Color.WHITE);
+
+            // Enemy health bar.
+            color(Color.DKGRAY);
+            canvas.drawRect(x-45,y-size*2-15,
+                x+45,y-size*2-5,p);
+
+            color(Color.RED);
+            canvas.drawRect(x-45,y-size*2-15,
+                x-45+90*Math.max(0,enemyHP)/
+                (50+level*15),
+                y-size*2-5,p);
+        }
+
+        void drawHUD(int w,int h) {
+            text("LEVEL "+level+"/10",
+                25,95,22,Color.YELLOW);
+
+            text("SKOR: "+score,
+                25,125,17,Color.WHITE);
+
+            text("HP PEMAIN",
+                25,165,16,Color.WHITE);
+
+            color(Color.DKGRAY);
+            canvas.drawRect(25,175,225,193,p);
+
+            color(Color.GREEN);
+            canvas.drawRect(25,175,
+                25+200*playerHP/100f,
+                193,p);
+        }
+
+        void button(float x,float y,float w,
+                    float h,String label) {
+            color(Color.rgb(130,85,25));
+            canvas.drawRoundRect(
+                x,y,x+w,y+h,15,15,p
+            );
+
+            text(label,x+12,y+h/2+8,
+                18,Color.WHITE);
+        }
+
+        void drawControls(int w,int h) {
+            button(30,h-100,105,65,"KIRI");
+            button(150,h-100,105,65,"KANAN");
+            button(w-260,h-100,105,65,"LOMPAT");
+            button(w-130,h-100,105,65,"PEDANG");
+        }
+
+        void drawVictory(int w,int h) {
+            text("PUTRI BERHASIL DISELAMATKAN!",
+                w/2-250,h/2,30,Color.YELLOW);
+            text("KERAJAAN KEMBALI DAMAI",
+                w/2-200,h/2+65,24,Color.WHITE);
+            button(w/2-100,h/2+110,200,60,
+                "SELESAI");
+        }
+
+        void drawGameOver(int w,int h) {
+            text("PETUALANGAN BERAKHIR",
+                w/2-210,h/2,30,Color.RED);
+            text("Skor: "+score,
+                w/2-65,h/2+55,24,Color.WHITE);
+            button(w/2-100,h/2+100,200,60,
+                "ULANGI");
+        }
+
+        @Override
+        public boolean onTouchEvent(
+                android.view.MotionEvent e) {
+
+            float x=e.getX();
+            float y=e.getY();
+            int action=e.getAction();
+
+            int w=getWidth();
+            int h=getHeight();
+
+            if (action==MotionEvent.ACTION_DOWN) {
+
+                if (!started) {
+                    started=true;
+                    return true;
+                }
+
+                if (victory || gameOver) {
+                    if (y>h/2) {
+                        level=1;
+                        playerHP=100;
+                        enemyHP=50;
+                        score=0;
+                        worldX=0;
+                        victory=false;
+                        gameOver=false;
+                    }
+                    return true;
+                }
+
+                if (y>h-130) {
+                    if (x<140) {
+                        moving=true;
+                        worldX=Math.max(0,worldX-20);
+                    }
+                    else if (x<280) {
+                        moving=true;
+                        worldX+=20;
+                    }
+                    else if (x<w-130) {
+                        if (!jumping) {
+                            jumping=true;
+                            velocity=-16;
+                            play(jumpSound);
+                        }
+                    }
+                    else {
+                        attacking=true;
+                        attackTime=0;
+                    }
+                }
+            }
+
+            if (action==MotionEvent.ACTION_UP ||
+                action==MotionEvent.ACTION_CANCEL) {
+                moving=false;
+            }
+
+            return true;
+        }
     }
 }
