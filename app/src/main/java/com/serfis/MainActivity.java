@@ -1,4 +1,4 @@
-package com.serfis.sukses;
+package com.serfis;
 
 import android.app.Activity;
 import android.os.Bundle;
@@ -178,4 +178,3 @@ public class MainActivity extends Activity {
 
         button.setOnClickListener(listener);
     }
-}

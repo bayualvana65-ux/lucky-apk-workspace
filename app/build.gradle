@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'com.serfis.sukses'
+    namespace 'com.serfis'
     compileSdk 34
 
     defaultConfig {
