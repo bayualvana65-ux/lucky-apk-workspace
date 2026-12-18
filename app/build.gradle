@@ -7,7 +7,7 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.bayu.aplikasiku"
+        applicationId "com.bayu.aplikasi.ku"
         minSdk 24
         targetSdk 34
         versionCode 1

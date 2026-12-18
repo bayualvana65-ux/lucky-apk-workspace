@@ -177,5 +177,3 @@ public class MainActivity extends Activity {
         mainLayout.addView(button, params);
 
         button.setOnClickListener(listener);
-    }
-}
